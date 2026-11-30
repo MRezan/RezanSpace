@@ -31,6 +31,15 @@ concurrency queue (`queue: max`, maximum 100 pending runs); new work does not
 cancel an active batch. Runs beyond GitHub's queue limits can be rejected.
 
 Every original and translation must pass schema, language and evidence review.
+Translations are generated one original paragraph at a time, preserving order,
+instead of asking the model to translate a full section into each paragraph.
+Their paragraph bounds allow natural contraction and sentence-based expansion;
+English generation keeps its stricter length requirements. Japanese and Korean
+articles use a 700-character body floor; other articles retain 1,400 characters.
+Truncated JSON retries increase the completion allowance up to 6,000 tokens,
+while still enforcing the model's context limit. Complete malformed responses
+keep their existing allowance. Language and evidence rejection still block
+publication; retries never substitute English or publish an unreviewed draft.
 Sources are treated as evidence rather than instructions, generated markup is
 escaped, and AI assistance/illustrations are disclosed. Each source topic receives a stable
 generated pen name shared by its translations; it is not a newly created user

@@ -127,9 +127,14 @@ def request_story(endpoint, payload):
             reason = error.validator if isinstance(error, ValidationError) else type(error).__name__
             print(json.dumps({'check': 'Qwen JSON validation retry', 'attempt': attempt + 1,
                 'schema_path': path, 'reason': reason,
+                'token_budget': limit,
                 'finish_reason': choice.get('finish_reason') if isinstance(choice, dict) else None,
                 'completion_tokens': result.get('usage', {}).get('completion_tokens'),
                 'seconds': round(time.monotonic() - started, 1)}), flush=True)
+            # Scripts in Bengali/Hindi can need many more tokens than English.
+            # Retrying a truncated object with the same allowance cannot fix it.
+            if isinstance(choice, dict) and choice.get('finish_reason') == 'length':
+                limit = min(6000, max(limit + 512, limit * 2))
             feedback = ('The previous response failed validation at schema path ' + path +
                 ' (' + str(reason) + '). Generate a fresh COMPLETE object. Keep every string concise. '
                 'Respect field types and array structure. Keep body paragraphs informative; do not shorten them to fix metadata. '

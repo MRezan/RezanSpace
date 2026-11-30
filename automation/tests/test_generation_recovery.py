@@ -145,7 +145,7 @@ class GenerationRecoveryTests(unittest.TestCase):
    self.assertIn('direct answer or explanation',prompt)
    self.assertIn('without clickbait or unsupported promises',prompt)
  def test_translation_length_repair_preserves_meaning_without_expansion(self):
-  responses=[{'paragraphs':['Too short.']*2},{'paragraphs':[self.paragraph]*2}]
+  responses=[{'paragraphs':['']},{'paragraphs':[self.paragraph]*2}]
   with patch.object(blog,'request',side_effect=responses) as request,patch('langid.classify',return_value=('hi',1)),patch('sys.stdout',new_callable=io.StringIO):
    blog.generate_section('Translate faithfully',{'original_section':article()['sections'][0]},'hi',0)
   retry=request.call_args_list[1].args[0][-1]['content']
