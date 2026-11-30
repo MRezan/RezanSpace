@@ -6,6 +6,15 @@ import urllib.request
 from batch import TOPICS
 from blog import LANGUAGES
 
+def prioritize_failed_topics(jobs):
+ topics=[topic['slug'] for topic in TOPICS]
+ failed=set()
+ for job in jobs:
+  match=re.fullmatch(r'generation \(([^,]+), ([^)]+)\)',job.get('name',''))
+  if job.get('conclusion')=='failure' and match and match[1] in topics:
+   failed.add(match[1])
+ return [topic for topic in topics if topic in failed]+[topic for topic in topics if topic not in failed]
+
 def validate_batch_checkpoint(run,artifacts,repository):
  if run.get('head_repository',{}).get('full_name')!=repository or run.get('head_branch')!='main':raise ValueError('Source run must belong to this repository main branch')
  if run.get('event') not in ['workflow_dispatch','schedule','push'] or run.get('path','').split('@')[0]!='.github/workflows/hourly-blog.yml':raise ValueError('Source must be an all-category publishing run')
@@ -32,6 +41,12 @@ def main():
   if len(items)<100:break
   page+=1
  result=validate_batch_checkpoint(run,artifacts,repository)
+ jobs=[];page=1
+ while True:
+  items=get('/actions/runs/'+run_id+'/jobs?per_page=100&page='+str(page))['jobs'];jobs.extend(items)
+  if len(items)<100:break
+  page+=1
+ result['priority_topics']=prioritize_failed_topics(jobs)
  with open(os.environ['GITHUB_OUTPUT'],'a') as stream:
   for key,value in result.items():stream.write(key+'='+json.dumps(value)+'\n')
  print(f"Reusing {len(result['originals'])} originals, {len(result['covers'])} illustrations and {len(result['languages'])} language outputs.")

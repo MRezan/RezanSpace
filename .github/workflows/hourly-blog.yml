@@ -42,6 +42,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       topics: ${{ steps.plan.outputs.topics }}
+      generation_topics: ${{ steps.resume.outputs.priority_topics || steps.plan.outputs.topics }}
       resume_run_id: ${{ steps.recovery.outputs.run_id }}
       resume_originals: ${{ steps.resume.outputs.originals || '[]' }}
       resume_progress: ${{ steps.resume.outputs.progress || '[]' }}
@@ -216,7 +217,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        topic: ${{ fromJSON(needs.prepare.outputs.topics) }}
+        topic: ${{ fromJSON(needs.prepare.outputs.generation_topics) }}
         language: [cover, es, pt-BR, hi, id, ar, fr, de, ja, bn, vi, tr, ko, it, pl]
     steps:
       - uses: actions/checkout@v5

@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import blog
 import langid
+import resume_batch
 
 INDONESIAN=('Perjalanan ke kota bersejarah: panduan untuk wisatawan. '
  'Pelajari sejarah, budaya, dan kehidupan masyarakat setempat sebelum merencanakan perjalanan Anda.')
@@ -18,6 +19,17 @@ ENGLISH='The museum preserves local history and culture. Visitors should check o
 
 
 class LanguageAdjudicationTests(unittest.TestCase):
+ def test_recovery_runs_failed_category_first_without_omitting_any_category(self):
+  topics=[topic['slug'] for topic in resume_batch.TOPICS]
+  actual=resume_batch.prioritize_failed_topics([
+   {'name':'generation (travel, id)','conclusion':'failure'},
+   {'name':'generation (travel, bn)','conclusion':'failure'},
+   {'name':'generation (unknown, id)','conclusion':'failure'},
+   {'name':'generation (technology, es)','conclusion':'success'}])
+  self.assertEqual(actual[0],'travel')
+  self.assertEqual(actual[1:],[topic for topic in topics if topic!='travel'])
+  self.assertEqual(len(actual),len(set(actual)))
+
  def test_real_indonesian_false_positive_is_resolved_without_changing_text(self):
   self.assertEqual(langid.classify(INDONESIAN)[0],'ms')
   with contextlib.redirect_stdout(io.StringIO()) as output:
