@@ -73,10 +73,20 @@ def write_json(ftp,name,value):
  ftp.rename(name+'.uploading',name)
 
 @contextmanager
-def ftp_session(values):
+def ftp_session(values,report_stage=False):
+ def stage(name):
+  if report_stage:print('FTPS preflight stage: '+name,flush=True)
  with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=45) as ftp:
-  ftp.connect(values['REZAN_FTP_HOST'],21);ftp.login(values['REZAN_FTP_USER'],values['REZAN_FTP_PASSWORD']);ftp.prot_p();ftp.cwd(values['REZAN_FTP_DIRECTORY'])
+  stage('connect')
+  ftp.connect(values['REZAN_FTP_HOST'],21)
+  stage('verified TLS login')
+  ftp.login(values['REZAN_FTP_USER'],values['REZAN_FTP_PASSWORD'])
+  stage('protected data channel')
+  ftp.prot_p()
+  stage('deployment directory')
+  ftp.cwd(values['REZAN_FTP_DIRECTORY'])
   yield ftp
+  stage('session close')
 
 def upload_file(ftp,source,destination,directories):
  parent=PurePosixPath(destination).parent
@@ -163,7 +173,7 @@ def check_hosting(attempts=3):
  values=config()
  for attempt in range(attempts):
   try:
-   with ftp_session(values):pass
+   with ftp_session(values,report_stage=True):pass
    print('Verified hosting FTPS login and deployment directory.')
    return
   except (TimeoutError,ConnectionError,EOFError,ftplib.error_temp) as error:
