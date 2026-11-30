@@ -538,14 +538,6 @@ def render_content(article,manifest,language):
  for section in article['sections']:
   parts.append('<h2>'+html.escape(section['heading'])+'</h2>')
   parts.extend('<p>'+html.escape(paragraph)+'</p>' for paragraph in section['paragraphs'])
-  links=[]
-  for source_id in section['source_ids']:
-   source=next(s for s in manifest['sources'] if s['id']==source_id)
-   links.append('<a href="'+html.escape(source['url'],quote=True)+'" rel="noopener noreferrer">'+html.escape(source['title'])+'</a>')
-  parts.append('<p>'+ ' · '.join(links)+'</p>')
- # Transparent authorship is visible; illustrations are never labelled as documentary photographs.
- disclosure={'en':'AI-assisted article and illustrative image. Sources are linked above.'}
- parts.append('<p><em>'+html.escape(disclosure.get(language,'REZAN AI Editorial · Qwen3 · AI illustration'))+'</em></p>')
  return ''.join(parts)
 
 def publication_author(key):

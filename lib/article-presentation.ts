@@ -2,6 +2,10 @@ import type {Metadata} from 'next';
 import {absoluteUrl,ogLocales} from './i18n/locales';
 import {postPath,translationsFor,type LocalizedPost} from './i18n/post-links';
 
+export function withoutGenerationFooter(content:string){
+ return content.replace(/<p\b[^>]*>\s*<a\b[^>]*>[^<]*<\/a>(?:\s*(?:·|&middot;|&#183;)\s*<a\b[^>]*>[^<]*<\/a>)*\s*<\/p>/gi,'').replace(/<p\b[^>]*>\s*(?:<em\b[^>]*>)?\s*(?:REZAN AI Editorial\s*(?:·|&middot;|&#183;)\s*Qwen3\s*(?:·|&middot;|&#183;)\s*AI illustration|AI-assisted article and illustrative image\. Sources are linked above\.)\s*(?:<\/em>)?\s*<\/p>/gi,'');
+}
+
 export function plainArticleText(html:string){
  const entities:Record<string,string>={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
  return html.replace(/<[^>]*>/g,' ').replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(_,entity:string)=>{
@@ -18,7 +22,7 @@ export function articleSummary(post:LocalizedPost){
 export function prepareArticleContent(content:string){
  // A page has one headline. Body headings become crawlable reading anchors.
  const toc:{id:string;label:string;level:number}[]=[];const ids=new Set<string>();
- const html=content.replace(/<h1(\s[^>]*)?>/gi,'<h2$1>').replace(/<\/h1>/gi,'</h2>')
+ const html=withoutGenerationFooter(content).replace(/<h1(\s[^>]*)?>/gi,'<h2$1>').replace(/<\/h1>/gi,'</h2>')
   .replace(/<h([23])([^>]*)>([\s\S]*?)<\/h\1>/gi,(_match,level:string,attributes:string,inner:string)=>{
    if(/<a\b/i.test(inner))return `<p class="reference-entry">${inner}</p>`;
    const label=plainArticleText(inner);if(!label)return `<h${level}${attributes}>${inner}</h${level}>`;

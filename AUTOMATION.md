@@ -54,7 +54,7 @@ section-only rejection regenerates just the affected sections. The rejected
 draft and scoped findings are checkpointed for diagnosis and recovery. Original
 English articles retain their source-evidence review before translation.
 Sources are treated as evidence rather than instructions, generated markup is
-escaped, and AI assistance/illustrations are disclosed. Each source topic receives a stable
+escaped. Public posts do not include generation-tool footers or standalone source-link lists; existing stored footers and source-link paragraphs are removed from public rendering and API responses. Each source topic receives a stable
 generated pen name shared by its translations; it is not a newly created user
 account or a claim about a real person’s credentials. This model consistency
 review is not independent human fact-checking. No unsupported article is invented

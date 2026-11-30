@@ -77,10 +77,10 @@ class BlogTests(unittest.TestCase):
  def test_identical_source_reuses_translation_identity(self):
   self.assertEqual(blog.payload(article(),self.manifest,'bn')['slug'],self.manifest['key']+'-bn')
   self.assertEqual(blog.payload(article(),self.manifest,'en')['translation_key'],blog.payload(article(),self.manifest,'bn')['translation_key'])
- def test_generation_has_sources_and_escapes_html(self):
+ def test_generation_escapes_html_without_source_lists(self):
   value=article();value['sections'][0]['heading']='<script>alert(1)</script>'
   rendered=blog.render_content(value,self.manifest,'en')
-  self.assertNotIn('<script>',rendered);self.assertIn('&lt;script&gt;',rendered);self.assertIn('https://www.nasa.gov/example/',rendered)
+  self.assertNotIn('<script>',rendered);self.assertIn('&lt;script&gt;',rendered);self.assertNotIn('https://www.nasa.gov/example/',rendered)
  def test_unknown_source_ids_are_rejected(self):
   value=article();value['sections'][0]['source_ids']=[2]
   with self.assertRaises(blog.BlogError):blog.validate_article(value,'en',self.manifest,False)

@@ -48,6 +48,8 @@ function sanitizeRichText(string $html):string{
  foreach(array_reverse($nodes) as $node){
   if($node->getAttribute('id')==='rich-root')continue;
   $tag=strtolower($node->nodeName);
+  if($tag==='p'&&preg_match('/^(?:REZAN AI Editorial\s*·\s*Qwen3\s*·\s*AI illustration|AI-assisted article and illustrative image\. Sources are linked above\.)$/u',trim($node->textContent))){$node->parentNode?->removeChild($node);continue;}
+  if($tag==='p'&&$node->getElementsByTagName('a')->length>0){$referenceOnly=true;foreach($node->childNodes as $child){if($child instanceof DOMElement&&strtolower($child->nodeName)==='a')continue;if($child instanceof DOMText&&preg_match('/^[\s·]*$/u',$child->textContent))continue;$referenceOnly=false;break;}if($referenceOnly){$node->parentNode?->removeChild($node);continue;}}
   if($tag==='h1'){$replacement=$doc->createElement('h2');while($node->firstChild)$replacement->appendChild($node->firstChild);$node->parentNode?->replaceChild($replacement,$node);continue;}
   if($tag==='div'){$replacement=$doc->createElement('p');while($node->firstChild)$replacement->appendChild($node->firstChild);$node->parentNode?->replaceChild($replacement,$node);continue;}
   if($tag==='span'&&str_contains(strtolower($node->getAttribute('style')),'background')){$replacement=$doc->createElement('mark');while($node->firstChild)$replacement->appendChild($node->firstChild);$node->parentNode?->replaceChild($replacement,$node);continue;}
