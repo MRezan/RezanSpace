@@ -159,13 +159,21 @@ def deploy(backend_only=False):
   write_json(ftp,MANIFEST,updated)
  print('Managed files uploaded over verified FTPS; existing config and uploaded images preserved.')
 
+def check_hosting(attempts=3):
+ values=config()
+ for attempt in range(attempts):
+  try:
+   with ftp_session(values):pass
+   print('Verified hosting FTPS login and deployment directory.')
+   return
+  except (TimeoutError,ConnectionError,EOFError,ftplib.error_temp) as error:
+   if attempt==attempts-1:raise
+   print(f'FTPS preflight transient failure ({type(error).__name__}); retry {attempt+2}/{attempts}.',flush=True)
+   time.sleep(5*(attempt+1))
+
 if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('--backend-only',action='store_true');parser.add_argument('--check',action='store_true');args=parser.parse_args()
  try:
-  if args.check:
-   values=config()
-   with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=45) as ftp:
-    ftp.connect(values['REZAN_FTP_HOST'],21);ftp.login(values['REZAN_FTP_USER'],values['REZAN_FTP_PASSWORD']);ftp.prot_p();ftp.cwd(values['REZAN_FTP_DIRECTORY'])
-   print('Verified hosting FTPS login and deployment directory.')
+  if args.check:check_hosting()
   else:deploy(args.backend_only)
  except Exception as error:raise SystemExit('FTPS deployment failed ('+type(error).__name__+'); inspect hosting connectivity and credentials.') from None
