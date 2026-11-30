@@ -55,12 +55,16 @@ class TranslationLimitTests(unittest.TestCase):
    if budget==2000:return {'paragraphs':original['sections'][0]['paragraphs']}
    reviews+=1
    return {'approved':reviews>1,'issues':'Section 2 omitted the original caveat.' if reviews==1 else ''}
+  def review(*args):
+   nonlocal reviews
+   reviews+=1
+   return {'approved':reviews>1,'issues':'Section 2 omitted the original caveat.' if reviews==1 else '','failed_scopes':['section 2'] if reviews==1 else []}
   def language_check(text,language,**kwargs):
    nonlocal checks
    checks+=1
    if checks==1:raise blog.SectionLanguageError(language,'en')
   manifest={'key':'evidence','category':'Science','sources':[{'id':1,'text':'Evidence'}]}
-  with patch.object(blog,'request',side_effect=respond),patch.object(blog,'validate_prose_language',side_effect=language_check),patch('sys.stdout',new_callable=io.StringIO):
+  with patch.object(blog,'request',side_effect=respond),patch.object(blog,'review_article',side_effect=review),patch.object(blog,'validate_prose_language',side_effect=language_check),patch('sys.stdout',new_callable=io.StringIO):
    result=blog.generate(manifest,'fr',original)
   self.assertEqual(reviews,2)
   self.assertEqual(len(result['sections']),5)

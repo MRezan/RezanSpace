@@ -46,6 +46,13 @@ Lingua detector compares Indonesian, Malay and English; only an Indonesian
 decision with confidence at least 0.55 can resolve that disagreement. Malay or
 English body text still fails validation. Rejected outlines and their diagnostics
 are retained in progress artifacts, rather than printed in public logs.
+Translation fidelity review compares metadata and each of the five sections in
+separate aligned packets, without raw source excerpts. Rejections require exact
+quotes anchored in the supplied original/translation; inconsistent verdicts or
+invented quotes trigger a bounded review retry, never automatic approval. A
+section-only rejection regenerates just the affected sections. The rejected
+draft and scoped findings are checkpointed for diagnosis and recovery. Original
+English articles retain their source-evidence review before translation.
 Sources are treated as evidence rather than instructions, generated markup is
 escaped, and AI assistance/illustrations are disclosed. Each source topic receives a stable
 generated pen name shared by its translations; it is not a newly created user

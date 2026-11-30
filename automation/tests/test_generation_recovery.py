@@ -20,7 +20,7 @@ class GenerationRecoveryTests(unittest.TestCase):
  def response(self,messages,schema,budget):
   if budget==1800:return copy.deepcopy(self.outline)
   if budget==2000:return {'paragraphs':[self.paragraph]*2}
-  if budget==1000:return {'approved':True,'issues':''}
+  if budget==1000:return {'approved':True,'issues':'',**({'findings':[]} if 'findings' in schema['properties'] else {})}
   self.fail('Unexpected generation stage')
  def test_overlong_paragraphs_repartition_without_losing_a_word(self):
   paragraphs=['Supported explanation of the process and its limitations. '*23]*2
@@ -118,9 +118,10 @@ class GenerationRecoveryTests(unittest.TestCase):
    evidence=json.loads(call.args[0][-1]['content'].split('\nWrite ONLY',1)[0])
    self.assertEqual(evidence['original_section'],original['sections'][index])
    self.assertNotIn('sources',evidence)
-  review=json.loads(request.call_args_list[-1].args[0][-1]['content'])
-  self.assertEqual(review['sources'],self.manifest['sources'])
-  self.assertEqual(review['original'],original)
+  reviews=[json.loads(call.args[0][-1]['content']) for call in request.call_args_list if call.args[2]==1000]
+  self.assertEqual(len(reviews),6)
+  self.assertTrue(all('sources' not in review for review in reviews))
+  self.assertEqual(reviews[-1]['original'],{k:original['sections'][-1][k] for k in ['heading','paragraphs']})
  def test_translation_never_receives_original_writing_or_expansion_instructions(self):
   with patch.object(blog,'request',side_effect=self.response) as request,patch('langid.classify',return_value=('bn',1)):
    blog.generate(self.manifest,'bn',article())
@@ -199,21 +200,14 @@ class GenerationRecoveryTests(unittest.TestCase):
      blog.generate(self.manifest,'en',checkpoint=checkpoint)
     self.assertEqual(request.call_args_list[0].args[2],1800)
  def test_translation_review_findings_reach_the_retried_paragraphs(self):
-  first_review=True
-  def respond(messages,schema,budget):
-   nonlocal first_review
-   if budget==1000 and first_review:
-    first_review=False
-    return {'approved':False,'issues':'Section 2 omitted the original caveat.'}
-   return self.response(messages,schema,budget)
-  with patch.object(blog,'request',side_effect=respond) as request,patch('langid.classify',return_value=('fr',1)),patch('sys.stdout',new_callable=io.StringIO):
+  reviews=[{'approved':False,'issues':'Section 2 omitted the original caveat.','failed_scopes':['section 2']},
+           {'approved':True,'issues':''}]
+  with patch.object(blog,'request',side_effect=self.response) as request,patch.object(blog,'review_article',side_effect=reviews),patch('langid.classify',return_value=('fr',1)),patch('sys.stdout',new_callable=io.StringIO):
    blog.generate(self.manifest,'fr',english=article())
   section_prompts=[call.args[0][-1]['content'] for call in request.call_args_list if call.args[2]==2000]
-  self.assertEqual(len(section_prompts),10)
+  self.assertEqual(len(section_prompts),6)
   self.assertTrue(all('Section 2 omitted' not in prompt for prompt in section_prompts[:5]))
-  self.assertTrue(all('Section 2 omitted the original caveat' in prompt for prompt in section_prompts[5:]))
-  review_prompts=[call.args[0][0]['content'] for call in request.call_args_list if call.args[2]==1000]
-  self.assertTrue(all('reviewed English original as the authority' in prompt for prompt in review_prompts))
+  self.assertIn('Section 2 omitted the original caveat',section_prompts[-1])
 
  def test_evidence_review_rejection_clears_partial_checkpoint(self):
   with tempfile.TemporaryDirectory() as directory:
