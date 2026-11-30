@@ -40,6 +40,12 @@ Truncated JSON retries increase the completion allowance up to 6,000 tokens,
 while still enforcing the model's context limit. Complete malformed responses
 keep their existing allowance. Language and evidence rejection still block
 publication; retries never substitute English or publish an unreviewed draft.
+Indonesian/Malay ambiguity in short metadata is deferred to substantive prose.
+When `langid` labels an Indonesian body fragment as Malay, a pinned offline
+Lingua detector compares Indonesian, Malay and English; only an Indonesian
+decision with confidence at least 0.55 can resolve that disagreement. Malay or
+English body text still fails validation. Rejected outlines and their diagnostics
+are retained in progress artifacts, rather than printed in public logs.
 Sources are treated as evidence rather than instructions, generated markup is
 escaped, and AI assistance/illustrations are disclosed. Each source topic receives a stable
 generated pen name shared by its translations; it is not a newly created user

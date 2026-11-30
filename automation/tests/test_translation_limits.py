@@ -55,7 +55,7 @@ class TranslationLimitTests(unittest.TestCase):
    if budget==2000:return {'paragraphs':original['sections'][0]['paragraphs']}
    reviews+=1
    return {'approved':reviews>1,'issues':'Section 2 omitted the original caveat.' if reviews==1 else ''}
-  def language_check(text,language):
+  def language_check(text,language,**kwargs):
    nonlocal checks
    checks+=1
    if checks==1:raise blog.SectionLanguageError(language,'en')

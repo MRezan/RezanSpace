@@ -153,11 +153,11 @@ class GenerationRecoveryTests(unittest.TestCase):
   self.assertNotIn('explain further details',retry)
   self.assertNotIn('Return two paragraphs, each 300',retry)
  def test_outline_correction_names_the_actual_detected_language(self):
-  with patch.object(blog,'request',side_effect=self.response) as request,patch('langid.classify',side_effect=[('ms',1)]+[('id',1)]*7),patch('sys.stdout',new_callable=io.StringIO) as output:
+  with patch.object(blog,'request',side_effect=self.response) as request,patch('langid.classify',side_effect=[('de',1)]+[('id',1)]*7),patch('sys.stdout',new_callable=io.StringIO) as output:
    blog.generate(self.manifest,'id',article())
   outlines=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==1800]
   self.assertEqual(len(outlines),2)
-  self.assertIn('detected as ms',outlines[1]);self.assertIn('Bahasa Indonesia',outlines[1])
+  self.assertIn('detected as de',outlines[1]);self.assertIn('Bahasa Indonesia',outlines[1])
   self.assertIn('detected_language',output.getvalue())
  def test_outline_language_mismatch_stops_before_expensive_body_generation(self):
   with patch.object(blog,'request',return_value=copy.deepcopy(self.outline)) as request,patch('langid.classify',return_value=('en',1)),patch('sys.stdout',new_callable=io.StringIO),self.assertRaises(blog.BlogError):

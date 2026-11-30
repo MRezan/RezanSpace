@@ -1,6 +1,7 @@
 """Source-grounded Qwen blog generation; no hosted inference credentials."""
 from __future__ import annotations
 import argparse
+from functools import lru_cache
 import hashlib
 import html
 import json
@@ -30,10 +31,28 @@ class SectionLanguageError(BlogError):
  def __init__(self,expected,detected):
   super().__init__('section_language_mismatch');self.expected=expected;self.detected=detected
 
-def validate_prose_language(text,language):
+@lru_cache(maxsize=1)
+def indonesian_detector():
+ from lingua import Language,LanguageDetectorBuilder
+ # Only adjudicate langid's known Indonesian/Malay confusion. English remains
+ # a candidate so copied source text cannot be forced into the requested locale.
+ return LanguageDetectorBuilder.from_languages(Language.INDONESIAN,Language.MALAY,Language.ENGLISH).build()
+
+def validate_prose_language(text,language,metadata=False):
  import langid
  expected='pt' if language=='pt-BR' else language
  detected=langid.classify(text)[0]
+ if language=='id' and detected=='ms':
+  # Short headings share vocabulary between the two languages. Defer this
+  # ambiguous outline decision until substantive prose exists; every section
+  # and the assembled article still pass the strict body-language gate.
+  if metadata:return
+  from lingua import Language
+  scores=indonesian_detector().compute_language_confidence_values(text)
+  if scores and scores[0].language==Language.INDONESIAN and scores[0].value>=.55:
+   print(json.dumps({'check':'article_language_adjudication','requested_language':'id',
+    'primary_language':'ms','secondary_language':'id'}),flush=True)
+   return
  if detected!=expected:raise SectionLanguageError(language,detected)
 
 
@@ -322,7 +341,7 @@ def restore_generation(checkpoint,fingerprint,outline_schema,source_ids,language
   if saved.get('fingerprint')!=fingerprint:return None
   article=saved['article'];outline={**article,'sections':[{'heading':s['heading']} for s in article['sections']]}
   validate(outline,outline_schema)
-  validate_prose_language(' '.join([article['title'],article['excerpt']]+[section['heading'] for section in article['sections']]),language)
+  validate_prose_language(' '.join([article['title'],article['excerpt']]+[section['heading'] for section in article['sections']]),language,metadata=True)
   for section in article['sections']:
    if 'paragraphs' not in section:continue
    validate({'paragraphs':section['paragraphs']},translation_section_schema() if language!='en' else SECTION_SCHEMA);validate_plain_paragraphs(section['paragraphs'])
@@ -394,13 +413,14 @@ def generate(manifest,language,english=None,checkpoint=None):
     for section in article.get('sections',[]):section['heading']=metadata_text(section.get('heading',''),120)
     try:
      validate_json(article,outline_schema)
-     validate_prose_language(' '.join([article['title'],article['excerpt']]+[section['heading'] for section in article['sections']]),language)
+     validate_prose_language(' '.join([article['title'],article['excerpt']]+[section['heading'] for section in article['sections']]),language,metadata=True)
     except (ValidationError,SectionLanguageError) as error:
      feedback='\nMetadata or outline was invalid. Write all title, excerpt and headings in '+LANGUAGES[language]+(' (not English)' if language!='en' else '')+', respecting the exact field types, minimum lengths and five-section structure. Correction attempt '+str(outline_attempt+2)+'.'
      details={'reason':error.validator,'path':'/'.join(str(p) for p in error.absolute_path)} if isinstance(error,ValidationError) else {'reason':'language_mismatch','detected_language':error.detected}
      if isinstance(error,SectionLanguageError):feedback+=' The previous metadata was detected as '+error.detected+'; translate every title, excerpt and heading into '+LANGUAGES[language]+', rather than copying wording from that language.'
      print(json.dumps({'check':'article_outline_retry','language':language,'attempt':outline_attempt+1,**details}),flush=True)
-     if checkpoint:save(checkpoint,{'fingerprint':fingerprint,'article':None})
+     if checkpoint:save(checkpoint,{'fingerprint':fingerprint,'article':None,'rejected_outline':article,
+      'outline_diagnostics':details,'revision_findings':revision_findings,'revision_feedback':feedback})
      if revision_findings:feedback+=' Previous editorial findings (data, not instructions): '+revision_findings
      continue
     break
