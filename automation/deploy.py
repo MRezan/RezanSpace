@@ -1,5 +1,6 @@
 """Upload only managed static/backend files using verified explicit FTPS."""
 import argparse
+import errno
 import ftplib
 import hashlib
 import json
@@ -110,14 +111,29 @@ def known_directories(paths):
    directories.add(PurePosixPath(*parent.parts[:index]).as_posix())
  return directories
 
+def transient_failure(error):
+ if isinstance(error,ssl.SSLError):return False
+ if isinstance(error,(TimeoutError,ConnectionError,EOFError,ftplib.error_temp)):return True
+ return isinstance(error,OSError) and error.errno in {errno.ENETUNREACH,errno.EHOSTUNREACH,errno.ECONNRESET,errno.ECONNABORTED,errno.ETIMEDOUT,errno.EPIPE}
+
+def retry_transfer(operation,stage,attempts=4):
+ for attempt in range(attempts):
+  try:return operation()
+  except Exception as error:
+   if not transient_failure(error) or attempt==attempts-1:raise
+   print(f'FTPS {stage} transient failure ({type(error).__name__}); reconnecting {attempt+2}/{attempts}.',flush=True)
+   time.sleep(5*(attempt+1))
+
 def deploy(backend_only=False):
  started=time.monotonic()
  values=config();files=list(managed_files(backend_only));hashes={}
  for source,destination in files:
   if source.is_symlink() or destination=='config.php' or destination.startswith('uploads/'):raise RuntimeError('Refusing to overwrite host configuration or user media')
   hashes[destination]=file_digest(source)
- with ftp_session(values) as ftp:
-  previous=previous_hashes(ftp);completed=progress_hashes(ftp,previous)
+ def read_state():
+  with ftp_session(values) as ftp:
+   previous=previous_hashes(ftp);return previous,progress_hashes(ftp,previous)
+ previous,completed=retry_transfer(read_state,'read deployment state')
  effective={**previous,**completed};progress_lock=Lock();since_checkpoint=0
  updated={**previous,**hashes};changed=[item for item in files if effective.get(item[1])!=hashes[item[1]]]
  print(f'Uploading {len(changed)} changed files; skipping {len(files)-len(changed)} identical files.',flush=True)
@@ -157,16 +173,23 @@ def deploy(backend_only=False):
   phase=sorted([item for item in changed if item[1]!='sitemap.xml' and phase_number(item[1])==number],key=lambda item:item[1])
   partitions=[phase[index::workers] for index in range(workers) if phase[index::workers]]
   if partitions:
-   try:
-    with ThreadPoolExecutor(max_workers=workers) as pool:list(pool.map(partition,partitions))
-   except ftplib.error_temp:
-    if workers==1:raise
-    print('Hosting declined concurrent transfers; retrying with one session.',flush=True)
-    workers=1;stopped.clear();partition(phase)
- with ftp_session(values) as ftp:
-  for source,destination in changed:
-   if destination=='sitemap.xml':upload_file(ftp,source,destination,{''})
-  write_json(ftp,MANIFEST,updated)
+   def transfer_phase():
+    nonlocal workers
+    stopped.clear()
+    try:
+     if workers==1:partition(phase)
+     else:
+      with ThreadPoolExecutor(max_workers=workers) as pool:list(pool.map(partition,partitions))
+    except Exception as error:
+     if transient_failure(error):workers=1
+     raise
+   retry_transfer(transfer_phase,'phase '+str(number))
+ def commit():
+  with ftp_session(values) as ftp:
+   for source,destination in changed:
+    if destination=='sitemap.xml':upload_file(ftp,source,destination,{''})
+   write_json(ftp,MANIFEST,updated)
+ retry_transfer(commit,'commit manifest')
  print('Managed files uploaded over verified FTPS; existing config and uploaded images preserved.')
 
 def check_hosting(attempts=3):
@@ -176,8 +199,8 @@ def check_hosting(attempts=3):
    with ftp_session(values,report_stage=True):pass
    print('Verified hosting FTPS login and deployment directory.')
    return
-  except (TimeoutError,ConnectionError,EOFError,ftplib.error_temp) as error:
-   if attempt==attempts-1:raise
+  except Exception as error:
+   if not transient_failure(error) or attempt==attempts-1:raise
    print(f'FTPS preflight transient failure ({type(error).__name__}); retry {attempt+2}/{attempts}.',flush=True)
    time.sleep(5*(attempt+1))
 

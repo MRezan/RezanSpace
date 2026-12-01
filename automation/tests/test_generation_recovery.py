@@ -55,7 +55,7 @@ class GenerationRecoveryTests(unittest.TestCase):
    self.assertEqual(''.join(original['paragraphs']),''.join(result['paragraphs']).replace('। ', '।'))
  def test_long_review_notes_never_discard_an_approved_draft(self):
   def respond(messages,schema,budget):
-   if budget==1000:return {'approved':True,'issues':'Review detail. '*100}
+   if budget==1000:return {'approved':True,'issues':'Review detail. '*100,'findings':[]}
    return self.response(messages,schema,budget)
   with patch.object(blog,'request',side_effect=respond) as request,patch('langid.classify',return_value=('en',1)):
    blog.generate(self.manifest,'en')
@@ -64,7 +64,7 @@ class GenerationRecoveryTests(unittest.TestCase):
  def test_long_rejection_notes_still_reject_and_guide_revision(self):
   findings='Unsupported test claim. '*80
   def respond(messages,schema,budget):
-   if budget==1000:return {'approved':False,'issues':findings}
+   if budget==1000:return {'approved':False,'issues':findings,'findings':[{'kind':'unsupported','claim_quote':next(iter(json.loads(messages[1]['content'])['draft'].values())),'source_quote':''}]}
    return self.response(messages,schema,budget)
   with patch.object(blog,'request',side_effect=respond) as request,patch('langid.classify',return_value=('en',1)),patch('sys.stdout',new_callable=io.StringIO) as output,self.assertRaises(blog.BlogError):
    blog.generate(self.manifest,'en')
@@ -83,7 +83,7 @@ class GenerationRecoveryTests(unittest.TestCase):
    self.assertTrue(all('paragraphs' in s for s in json.loads(checkpoint.read_text())['article']['sections']))
    with patch.object(blog,'request',side_effect=self.response) as request,patch('langid.classify',return_value=('en',1)):
     blog.generate(self.manifest,'en',checkpoint=checkpoint)
-   self.assertEqual([c.args[2] for c in request.call_args_list],[1000])
+   self.assertEqual([c.args[2] for c in request.call_args_list],[1000]*6)
  def test_cjk_sentences_rebalance_without_requiring_spaces(self):
   original={'paragraphs':['これは根拠に基づく説明であり、研究の限界を示しています。'*40]*2}
   result=blog.rebalance_paragraphs(original)
@@ -154,7 +154,7 @@ class GenerationRecoveryTests(unittest.TestCase):
   self.assertNotIn('explain further details',retry)
   self.assertNotIn('Return two paragraphs, each 300',retry)
  def test_outline_correction_names_the_actual_detected_language(self):
-  with patch.object(blog,'request',side_effect=self.response) as request,patch('langid.classify',side_effect=[('de',1)]+[('id',1)]*7),patch('sys.stdout',new_callable=io.StringIO) as output:
+  with patch.object(blog,'request',side_effect=self.response) as request,patch('langid.classify',side_effect=[('de',1)]+[('id',1)]*30),patch('sys.stdout',new_callable=io.StringIO) as output:
    blog.generate(self.manifest,'id',article())
   outlines=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==1800]
   self.assertEqual(len(outlines),2)
@@ -213,7 +213,7 @@ class GenerationRecoveryTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as directory:
    checkpoint=Path(directory)/'en.progress.json'
    def reject(messages,schema,budget):
-    if budget==1000:return {'approved':False,'issues':'unsupported claim'}
+    if budget==1000:return {'approved':False,'issues':'unsupported claim','findings':[{'kind':'unsupported','claim_quote':next(iter(json.loads(messages[1]['content'])['draft'].values())),'source_quote':''}]}
     return self.response(messages,schema,budget)
    with patch.object(blog,'request',side_effect=reject),patch('langid.classify',return_value=('en',1)),patch('sys.stdout',new_callable=io.StringIO),self.assertRaises(blog.BlogError):
     blog.generate(self.manifest,'en',checkpoint=checkpoint)

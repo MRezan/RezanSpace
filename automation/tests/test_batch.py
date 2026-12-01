@@ -80,7 +80,7 @@ class BatchTests(unittest.TestCase):
     paragraphs=[article()['sections'][0]['paragraphs'][0]]*2
     if calls.count(2000)==1:paragraphs[0]+=' https://invented.invalid'
     return {'paragraphs':paragraphs}
-   return {'approved':True,'issues':''}
+   return {'approved':True,'issues':'','findings':[]}
   manifest={'key':'evidence','category':'Technology','sources':[{'id':1,'url':'https://example.com','title':'Evidence','text':'Primary evidence'}]}
   with patch.object(blog,'request',side_effect=request),patch('langid.classify',return_value=('en',1)):
    result=blog.generate(manifest,'en')
@@ -100,11 +100,11 @@ class BatchTests(unittest.TestCase):
   workflow=yaml.safe_load((ROOT.parent/'.github/workflows/hourly-blog.yml').read_text())
   trigger=workflow.get('on',workflow.get(True))
   self.assertEqual(trigger['push'],{'branches':['main'],'paths':['.github/blog-recovery-trigger']})
-  self.assertEqual(workflow['jobs']['prepare']['outputs']['resume_run_id'],'${{ steps.recovery.outputs.run_id }}')
+  self.assertEqual(workflow['jobs']['prepare']['outputs']['resume_run_id'],'${{ steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id }}')
   for name,job in workflow['jobs'].items():
    for step in job['steps']:
     if step.get('uses')=='actions/download-artifact@v7' and 'run-id' in step.get('with',{}):
-     expected='steps.recovery.outputs.run_id' if name=='prepare' else 'needs.prepare.outputs.resume_run_id'
+     expected='steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id' if name=='prepare' else 'needs.prepare.outputs.resume_run_id'
      self.assertEqual(step['with']['run-id'],'${{ '+expected+' }}')
  def test_recovery_resolution_rejects_invalid_ids_before_network_access(self):
   import yaml,subprocess,os

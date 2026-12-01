@@ -227,3 +227,29 @@ remain available to final evidence review. Wrong-language retries name the actua
 detected language. Generation policy fingerprints advance to version 4 so old
 partial drafts are not mixed with the changed translation prompts; completed,
 reviewed language artifacts remain reusable.
+
+
+### Failure recovery update — 2026-12-01
+
+Run 46560955393 rejected current source facts using ungrounded reviewer feedback;
+run 46412337332 stopped on an Indonesian paragraph classified as Malay.
+Original reviews now inspect metadata and each section separately, anchor findings
+to exact existing draft/source quotes, and reject invalid reviewer responses without
+rewriting the draft. Current source reporting takes precedence over model memory.
+Only rejected sections are repaired when metadata remains valid. Feedback remains
+diagnostic and must never be copied into article prose.
+
+Indonesian/Malay ambiguity on individual translated paragraphs is deferred to the
+complete section, which must still pass both language detectors when needed.
+English or unrelated languages are never deferred. An invalid complete section has
+three bounded regeneration attempts; actual Malay remains blocked.
+
+Scheduled runs recover the most recent retained failed/cancelled main-branch hourly
+batch before selecting new evidence. A newer successful batch prevents stale recovery;
+expired/missing plans start fresh. Explicit recovery IDs keep precedence.
+FTPS now reconnects on transient failures during metadata reads, transfers and final
+commit, retaining successful file hashes and falling back to one transfer session.
+Authentication, certificate and nontransient errors still stop immediately. Delivery
+requests retry network failures, 429 and 5xx with bounded backoff; snapshots restart
+if their pagination changes. Deployment jobs have a six-hour limit because the
+previous successful full deployment took just over two hours.

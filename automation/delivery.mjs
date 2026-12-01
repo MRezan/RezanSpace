@@ -1,3 +1,4 @@
+import {requestWithRetry,navigationWithRetry} from './retry.mjs';
 import {chromium} from 'playwright';
 import {verifyPublicPage} from './live-verification.mjs';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -13,24 +14,21 @@ const page=await context.newPage();
 async function jsonRequest(path,options={}){
  const target=new URL(path,site);
  if(target.origin!==site.origin)throw new Error('Cross-origin publishing is forbidden');
- for(let attempt=0;attempt<3;attempt++){
-  const response=await context.request.fetch(target.href,{...options,maxRedirects:0,timeout:90000,headers:{Accept:'application/json',...(options.headers||{})}});
-  if(response.status()>=500&&attempt<2){await new Promise(r=>setTimeout(r,2000*(attempt+1)));continue;}
-  if(!response.ok()||!(response.headers()['content-type']||'').includes('application/json'))throw new Error(`Publishing API failed (${response.status()}); verify HTTPS, host browser challenge and backend setup`);
-  const result=await response.json();if(result.error)throw new Error('Publishing API rejected the request');return result;
- }
+ const response=await requestWithRetry(()=>context.request.fetch(target.href,{...options,maxRedirects:0,timeout:90000,headers:{Accept:'application/json',...(options.headers||{})}}));
+ if(!response.ok()||!(response.headers()['content-type']||'').includes('application/json'))throw new Error(`Publishing API failed (${response.status()}); verify HTTPS, host browser challenge and backend setup`);
+ const result=await response.json();if(result.error)throw new Error('Publishing API rejected the request');return result;
 }
 async function deployedSitemap(){
- const response=await context.request.get(new URL('/sitemap.xml',site).href,{maxRedirects:0});
+ const response=await requestWithRetry(()=>context.request.get(new URL('/sitemap.xml',site).href,{maxRedirects:0,timeout:60000}));
  let xml=await response.text();if(!response.ok())throw new Error('Live sitemap is unavailable');
  if(xml.includes('<sitemapindex')){
   const children=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>new URL(match[1].replaceAll('&amp;','&')));
   if(!children.length||children.some(url=>url.origin!==site.origin||!url.pathname.startsWith('/sitemap-pages/')))throw new Error('Invalid sitemap index');
-  xml='';for(const url of children){const child=await context.request.get(url.href,{maxRedirects:0});const content=await child.text();if(!child.ok()||!content.includes('<urlset'))throw new Error('A sitemap shard is unavailable');xml+=content;}
+  xml='';for(const url of children){const child=await requestWithRetry(()=>context.request.get(url.href,{maxRedirects:0,timeout:60000}));const content=await child.text();if(!child.ok()||!content.includes('<urlset'))throw new Error('A sitemap shard is unavailable');xml+=content;}
  }
  if(!xml.includes('<urlset'))throw new Error('Live sitemap has no URL entries');return xml;
 }
-async function snapshot(){
+async function snapshotAttempt(){
  const first=await jsonRequest('/api/posts.php?page=1&limit=25');
  if(!Array.isArray(first.data))throw new Error('Public post export is invalid');
  const rows=[...first.data];const total=Number(first.pagination?.total);
@@ -39,10 +37,20 @@ async function snapshot(){
  if(rows.length!==total||new Set(rows.map(post=>post.slug)).size!==total)throw new Error('Post export changed during pagination; retry before building');
  await writeFile(`${work}/snapshot.json`,JSON.stringify(rows));return rows;
 }
+async function snapshot(){
+ for(let attempt=0;attempt<3;attempt++){
+  try{return await snapshotAttempt();}
+  catch(error){
+   if(!/Post export changed during pagination|Incomplete public post export/.test(error.message)||attempt===2)throw error;
+   console.warn(`Post snapshot changed; restarting pagination ${attempt+2}/3`);
+  }
+ }
+}
+
 try{
  await mkdir(work,{recursive:true});
  // Execute the hosting provider's normal browser challenge; do not disable TLS checks or use stealth bypasses.
- await page.goto(site.href,{waitUntil:'domcontentloaded',timeout:60000});
+ await navigationWithRetry(()=>page.goto(site.href,{waitUntil:'domcontentloaded',timeout:60000}));
  await page.waitForLoadState('networkidle',{timeout:20000}).catch(()=>{});
  if(new URL(page.url()).origin!==site.origin)throw new Error('Hosting redirected to a different origin');
  if(stage==='snapshot'){await snapshot();}

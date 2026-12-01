@@ -60,3 +60,23 @@ class LanguageAdjudicationTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+class TranslationContextTests(unittest.TestCase):
+ def test_ambiguous_fragment_is_deferred_but_complete_section_must_pass(self):
+  with patch('langid.classify',return_value=('ms',1)):
+   blog.validate_prose_language(MALAY,'id',fragment=True)
+   with self.assertRaises(blog.SectionLanguageError):blog.validate_prose_language(MALAY,'id')
+ def test_english_fragment_is_never_deferred(self):
+  with self.assertRaises(blog.SectionLanguageError):blog.validate_prose_language(ENGLISH,'id',fragment=True)
+ def test_fragment_ambiguity_does_not_repeat_valid_translation(self):
+  import copy
+  from test_blog import article
+  original=copy.deepcopy(article()['sections'][0]);original['paragraphs']=['first paragraph','second paragraph']
+  with patch.object(blog,'request',return_value={'paragraphs':[INDONESIAN]} ) as request,patch('langid.classify',return_value=('ms',1)),contextlib.redirect_stdout(io.StringIO()):
+   result=blog.generate_section('Translate faithfully',{'original_section':original},'id',0)
+  self.assertEqual(result,[INDONESIAN]*2);self.assertEqual(request.call_count,2)
+ def test_actual_wrong_complete_section_has_bounded_retries(self):
+  from test_blog import article
+  with patch.object(blog,'request',return_value={'paragraphs':[MALAY]} ) as request,patch('langid.classify',return_value=('ms',1)),contextlib.redirect_stdout(io.StringIO()),self.assertRaises(blog.SectionLanguageError):
+   blog.generate_section('Translate faithfully',{'original_section':article()['sections'][0]},'id',0)
+  self.assertEqual(request.call_count,3)

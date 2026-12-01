@@ -49,7 +49,7 @@ class BlogTests(unittest.TestCase):
    calls.append(budget)
    if budget==1800:return copy.deepcopy(outline)
    if budget==2000:return {'paragraphs':[article()['sections'][0]['paragraphs'][0]]*2}
-   if budget==1000:return {'approved':True,'issues':''}
+   if budget==1000:return {'approved':True,'issues':'','findings':[]}
    raise AssertionError('Unexpected generation stage')
   with patch.object(blog,'request',side_effect=fake_request),patch('langid.classify',return_value=('en',1)):
    generated=blog.generate(self.manifest,'en')

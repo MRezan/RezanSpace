@@ -43,7 +43,7 @@ jobs:
     outputs:
       topics: ${{ steps.plan.outputs.topics }}
       generation_topics: ${{ steps.resume.outputs.priority_topics || steps.plan.outputs.topics }}
-      resume_run_id: ${{ steps.recovery.outputs.run_id }}
+      resume_run_id: ${{ steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id }}
       resume_originals: ${{ steps.resume.outputs.originals || '[]' }}
       resume_progress: ${{ steps.resume.outputs.progress || '[]' }}
       resume_covers: ${{ steps.resume.outputs.covers || '[]' }}
@@ -94,21 +94,27 @@ jobs:
       - name: Initialize a preview snapshot
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: mkdir -p work/blog && printf '[]' > work/blog/snapshot.json
+      - name: Recover the latest interrupted batch on scheduled runs
+        if: github.event_name == 'schedule'
+        id: scheduled_recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python automation/recovery_source.py
       - name: Validate the recovery source and reusable category outputs
-        if: steps.recovery.outputs.run_id != ''
+        if: (steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id) != ''
         id: resume
         env:
           GH_TOKEN: ${{ github.token }}
-          RESUME_RUN_ID: ${{ steps.recovery.outputs.run_id }}
+          RESUME_RUN_ID: ${{ steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id }}
         run: python automation/resume_batch.py
       - name: Reuse the source run's complete category evidence plan
-        if: steps.recovery.outputs.run_id != ''
+        if: (steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id) != ''
         uses: actions/download-artifact@v7
         with:
           name: batch-plan
           path: work/blog
           github-token: ${{ github.token }}
-          run-id: ${{ steps.recovery.outputs.run_id }}
+          run-id: ${{ steps.recovery.outputs.run_id || steps.scheduled_recovery.outputs.run_id }}
       - name: Restore this batch's source plan when retrying
         if: github.run_attempt > 1
         continue-on-error: true
@@ -339,7 +345,7 @@ jobs:
   publish:
     needs: [prepare, originals, generation]
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     concurrency:
       group: rezan-live-deploy
       cancel-in-progress: false

@@ -10,9 +10,9 @@ def prioritize_failed_topics(jobs):
  topics=[topic['slug'] for topic in TOPICS]
  failed=set()
  for job in jobs:
-  match=re.fullmatch(r'generation \(([^,]+), ([^)]+)\)',job.get('name',''))
-  if job.get('conclusion')=='failure' and match and match[1] in topics:
-   failed.add(match[1])
+  match=re.fullmatch(r'(?:generation \(([^,]+), ([^)]+)\)|originals \(([^)]+)\))',job.get('name',''))
+  if job.get('conclusion')=='failure' and match and (match[1] or match[3]) in topics:
+   failed.add(match[1] or match[3])
  return [topic for topic in topics if topic in failed]+[topic for topic in topics if topic not in failed]
 
 def validate_batch_checkpoint(run,artifacts,repository):
