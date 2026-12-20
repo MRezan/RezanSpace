@@ -36,6 +36,11 @@ retrieval were retried successfully.
   context budget or model verification) instead of reporting only the class
   name. Arbitrary exceptions still expose only their class at the CLI boundary.
 
+- Scoped repairs now regenerate the rejected heading as well as paragraphs.
+  Translation repair packets exclude rejected translated quotes, which the
+  small model was copying into its replacement. Approved sections remain intact.
+  Safe scope/progress counters make long CPU reviews diagnosable.
+
 ## Historical failures and existing protections
 
 Older runs also failed English-length constraints on translations, native JSON
@@ -55,7 +60,7 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 120 tests passed, including new regression cases for
+Python automation suite: 121 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend

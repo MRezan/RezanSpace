@@ -51,6 +51,7 @@ class TranslationLimitTests(unittest.TestCase):
   reviews=0;checks=0
   def respond(messages,schema,budget):
    nonlocal reviews
+   if budget==300:return {'heading':'Corrected source heading'}
    if budget==1800:return copy.deepcopy(outline)
    if budget==2000:return {'paragraphs':original['sections'][0]['paragraphs']}
    reviews+=1

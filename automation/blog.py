@@ -274,6 +274,27 @@ def section_diagnostics(body,error):
  if isinstance(paragraphs,list):details['paragraph_lengths']=[len(p) if isinstance(p,str) else None for p in paragraphs]
  return details
 
+def repair_section_heading(instructions,evidence,language,index):
+ """A rejected section's heading must be repaired along with its paragraphs."""
+ from jsonschema import validate,ValidationError
+ schema={'type':'object','additionalProperties':False,'required':['heading'],
+  'properties':{'heading':{'type':'string','minLength':1,'maxLength':120}}}
+ packet={'original_section':evidence['original_section']} if evidence.get('original_section') else {
+  'sources':evidence.get('sources',[]),'article_title':evidence['article_title'],'section':index+1}
+ task=('Translate only the supplied original heading faithfully into '+LANGUAGES[language]+
+  '. Preserve the original entities and relationships; use the original paragraphs only for context. '
+  'Do not reuse a previous translation or introduce a new topic.' if evidence.get('original_section') else
+  'Write a corrected concise English section heading supported only by these sources for the supplied article.')
+ for attempt in range(3):
+  result=request([{'role':'system','content':instructions},{'role':'user','content':json.dumps(packet,ensure_ascii=False)+'\n'+task}],schema,300)
+  try:
+   validate(result,schema)
+   if not result['heading'].strip():raise ValueError('empty_heading')
+   return result['heading'].strip()
+  except (ValidationError,ValueError):
+   print(json.dumps({'check':'section_heading_repair_retry','language':language,'section':index+1,'attempt':attempt+1}),flush=True)
+ raise BlogError('Section heading repair exhausted (language='+language+', section='+str(index+1)+')')
+
 def generate_section(instructions,evidence,language,index):
  original=evidence.get('original_section',{}).get('paragraphs',[])
  if original:
@@ -385,6 +406,7 @@ def review_translation(article,english):
    {'role':'user','content':json.dumps({'scope':scope,'original':original,'translation':translated},ensure_ascii=False)}]
   request_schema=schema
   for attempt in range(3):
+   print(json.dumps({'check':'translation_review_scope','scope':scope,'attempt':attempt+1}),flush=True)
    review=request(messages,request_schema,1000)
    try:
     validate(review,request_schema)
@@ -559,6 +581,7 @@ def generate(manifest,language,english=None,checkpoint=None):
  repair_article=None
  for attempt in range(2):
   from jsonschema import validate as validate_json,ValidationError
+  repairing_scopes=repair_article is not None or (attempt==0 and restored is not None and bool(revision_findings or revision_by_scope))
   if repair_article is not None:
    article=repair_article
    repair_article=None
@@ -599,7 +622,16 @@ def generate(manifest,language,english=None,checkpoint=None):
     evidence.pop('sources')
     evidence['original_section']=english['sections'][index]
    section_findings=revision_by_scope.get('section '+str(index+1),'') if revision_by_scope else revision_findings
-   if section_findings:evidence['revision_findings']=section_findings
+   print(json.dumps({'check':'article_section_generation','language':language,'section':index+1,'repair':bool(section_findings)}),flush=True)
+   if section_findings:
+    if repairing_scopes:section['heading']=repair_section_heading(instructions,evidence,language,index)
+    evidence['current_section']=section['heading']
+    evidence['all_headings']=[item['heading'] for item in article['sections']]
+    # Rejected translated quotes are not translation evidence: small models
+    # copied their errors into the replacement instead of correcting them.
+    evidence['revision_findings']=('The previous translation failed fidelity review. Retranslate the complete original faithfully, '
+     'preserving every entity, quantity, action, relationship and caveat. Do not summarize or reuse prior translations.'
+     if english else section_findings)
    section['paragraphs']=generate_section(instructions,evidence,language,index);section['source_ids']=source_ids
    if checkpoint:save(checkpoint,{'fingerprint':fingerprint,'article':article,**revision_fields})
   review=None

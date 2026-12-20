@@ -118,6 +118,7 @@ class TranslationReviewTests(unittest.TestCase):
   original=article();outline=copy.deepcopy(original)
   outline['sections']=[{'heading':s['heading']} for s in original['sections']]
   def respond(messages,schema,budget):
+   if budget==300:return {'heading':'Corrected source heading'}
    if budget==1800:return copy.deepcopy(outline)
    return {'paragraphs':copy.deepcopy(original['sections'][0]['paragraphs'])}
   manifest={'key':'grounded','category':'Science','sources':[{'id':1,'text':'Evidence'}]}
@@ -131,7 +132,7 @@ class TranslationReviewTests(unittest.TestCase):
    self.assertEqual([i for i,s in enumerate(saved['article']['sections']) if 'paragraphs' not in s],[1])
    with patch.object(blog,'request',side_effect=respond) as request,patch.object(blog,'review_article',return_value={'approved':True,'issues':''}),patch('langid.classify',return_value=('bn',1)):
     blog.generate(manifest,'bn',original,checkpoint)
-   self.assertEqual([c.args[2] for c in request.call_args_list],[2000])
+   self.assertEqual([c.args[2] for c in request.call_args_list],[300,2000])
 
 
 if __name__=='__main__':unittest.main()

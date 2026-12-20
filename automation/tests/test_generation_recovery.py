@@ -18,6 +18,7 @@ class GenerationRecoveryTests(unittest.TestCase):
   self.outline=article();self.outline['sections']=[{'heading':'Explanation '+str(i)} for i in range(5)]
   self.paragraph=article()['sections'][0]['paragraphs'][0]
  def response(self,messages,schema,budget):
+  if budget==300:return {'heading':'Corrected source heading'}
   if budget==1800:return copy.deepcopy(self.outline)
   if budget==2000:return {'paragraphs':[self.paragraph]*2}
   if budget==1000:return {'approved':True,'issues':'',**({'findings':[]} if 'findings' in schema['properties'] else {})}
@@ -207,7 +208,8 @@ class GenerationRecoveryTests(unittest.TestCase):
   section_prompts=[call.args[0][-1]['content'] for call in request.call_args_list if call.args[2]==2000]
   self.assertEqual(len(section_prompts),6)
   self.assertTrue(all('Section 2 omitted' not in prompt for prompt in section_prompts[:5]))
-  self.assertIn('Section 2 omitted the original caveat',section_prompts[-1])
+  self.assertIn('previous translation failed fidelity review',section_prompts[-1])
+  self.assertNotIn('Section 2 omitted the original caveat',section_prompts[-1])
 
  def test_evidence_review_rejection_clears_partial_checkpoint(self):
   with tempfile.TemporaryDirectory() as directory:

@@ -1,0 +1,35 @@
+"""Regression for the Italian recovery: stale headings and rejected quote reuse."""
+import copy
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import blog
+from test_blog import article
+
+class ScopedHeadingRepairTests(unittest.TestCase):
+ def test_rejected_heading_is_replaced_and_wrong_quotes_do_not_enter_translation(self):
+  original=article();outline=copy.deepcopy(original)
+  outline['sections']=[{'heading':s['heading']} for s in original['sections']]
+  outline['sections'][1]['heading']='WRONG REJECTED HEADING'
+  manifest={'key':'heading-regression','category':'Science','sources':[{'id':1,'text':'Source evidence'}]}
+  def respond(messages,schema,budget):
+   if budget==1800:return copy.deepcopy(outline)
+   if budget==300:return {'heading':'Corrected translated heading'}
+   return {'paragraphs':copy.deepcopy(original['sections'][0]['paragraphs'])}
+  reviews=[{'approved':False,'issues':'Heading and ingredient changed','failed_scopes':['section 2'],
+   'scope_findings':{'section 2':'PRIVATE WRONG TRANSLATION QUOTES'}},{'approved':True,'issues':''}]
+  with patch.object(blog,'request',side_effect=respond) as request,patch.object(blog,'review_article',side_effect=reviews),patch('langid.classify',return_value=('it',1)),patch('sys.stdout',new_callable=io.StringIO):
+   result=blog.generate(manifest,'it',original)
+  self.assertEqual(result['sections'][1]['heading'],'Corrected translated heading')
+  for index in [0,2,3,4]:self.assertEqual(result['sections'][index]['heading'],outline['sections'][index]['heading'])
+  repair_body=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==2000][-1]
+  self.assertNotIn('PRIVATE WRONG TRANSLATION QUOTES',repair_body)
+  self.assertNotIn('WRONG REJECTED HEADING',repair_body)
+  self.assertIn('Corrected translated heading',repair_body)
+  heading_prompt=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==300][0]
+  self.assertIn(original['sections'][1]['heading'],heading_prompt)
+  self.assertNotIn('WRONG REJECTED HEADING',heading_prompt)
