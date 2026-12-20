@@ -3,7 +3,9 @@
 The repository had 205 runs at the start of this review. Hourly publishing had
 131 failures and 10 cancellations. Automation checks passed all 43 runs. The
 other failures were two deployments and two single-topic publishing runs.
-Cancelled and skipped runs are distinct from failed runs.
+Cancelled and skipped runs are distinct from failed runs. All 135 failed-run
+logs were retrieved and checked; transient GitHub API 502 responses during
+retrieval were retried successfully.
 
 ## Changes
 
@@ -20,6 +22,10 @@ Cancelled and skipped runs are distinct from failed runs.
 - Browser dependency installation retries three times for runner DNS/package
   mirror outages, preserving a nonzero exit status when retries are exhausted.
 
+- Image-model loading now retries Hub throttling and transient download errors,
+  including errors wrapped by the model library. Authentication, TLS and model
+  configuration errors still fail immediately.
+
 ## Historical failures and existing protections
 
 Older runs also failed English-length constraints on translations, native JSON
@@ -34,10 +40,11 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 111 tests passed, including new regression cases for
+Python automation suite: 114 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
-export gate suites: 12 passed. Additional category, article presentation and
-sitemap suites passed locally. A real model generation preview is needed to
+export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend
+suites passed locally. PHP publishing recovery and 36 Firebase checks passed.
+A real model generation preview is running against run 50563199159 to
 verify the changed reviewer prompt against the failed checkpoints; unit tests
 cannot guarantee future model output or external service availability.

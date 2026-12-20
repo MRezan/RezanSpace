@@ -45,6 +45,35 @@ def recovery_prompt(prompt):
 MODEL = 'segmind/SSD-1B'
 REVISION = '60987f37e94cd59c36b1cba832b9f97b57395a10'
 _pipeline = None
+def load_pipeline(factory, model, revision, dtype):
+    """Recover transient Hub failures; do not retry auth, TLS or invalid models."""
+    import requests
+    for attempt in range(3):
+        try:
+            return factory(model, revision=revision, torch_dtype=dtype,
+                use_safetensors=True, trust_remote_code=False)
+        except Exception as error:
+            cause = error
+            transient = False
+            seen = set()
+            while cause is not None and id(cause) not in seen:
+                seen.add(id(cause))
+                if isinstance(cause, requests.exceptions.SSLError):
+                    transient = False
+                    break
+                response = getattr(cause, 'response', None)
+                status = getattr(response, 'status_code', None)
+                if status is not None:
+                    transient = status in (429, 500, 502, 503, 504)
+                    break
+                if isinstance(cause, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+                    transient = True
+                cause = cause.__cause__ or cause.__context__
+            if not transient or attempt == 2:
+                raise
+            print(f'Image model download unavailable; retrying ({attempt+1}/3).', flush=True)
+            time.sleep(10 * (attempt + 1))
+
 def generate(prompt, path, *, allow_text=False):
     global _pipeline
     import torch
@@ -55,8 +84,7 @@ def generate(prompt, path, *, allow_text=False):
     if _pipeline is None:
         print('Loading public image-model weights on CPU', flush=True)
         # Pinned public SSD-1B safetensors on CPU. Keep the model's safety checker.
-        _pipeline = DiffusionPipeline.from_pretrained(model, revision=revision,
-            torch_dtype=torch.float32, use_safetensors=True, trust_remote_code=False)
+        _pipeline = load_pipeline(DiffusionPipeline.from_pretrained, model, revision, torch.float32)
         _pipeline.scheduler = DPMSolverMultistepScheduler.from_config(
             _pipeline.scheduler.config, algorithm_type='dpmsolver++', use_karras_sigmas=True)
         _pipeline.to('cpu')
