@@ -62,10 +62,12 @@ class TranslationReviewTests(unittest.TestCase):
   properties=next(v['properties'] for v in variants if v['properties']['kind']['const']=='changed_fact')
   for key,packet in [('original_quote',self.original),('translation_quote',self.translated)]:
    text=' '.join(packet[k] for k in ['title','excerpt','image_alt'])
-   choices=properties[key]['enum']
-   self.assertNotIn('',choices)
-   self.assertTrue(all(len(q)<=240 and q in text for q in choices))
-   self.assertNotIn('This never appeared',choices)
+   choices=properties[key+'_id']['enum']
+   options=blog.review_quote_options(text)
+   self.assertNotIn(0,choices)
+   self.assertTrue(all(isinstance(i,int) and 0<i<len(options) for i in choices))
+   self.assertTrue(all(len(options[i])<=240 and options[i] in text for i in choices))
+  self.assertLess(len(json.dumps(schema)),3000)
 
  def test_retry_schema_requires_quotes_for_each_finding_kind(self):
   from jsonschema import validate,ValidationError
@@ -75,7 +77,7 @@ class TranslationReviewTests(unittest.TestCase):
    blog.review_article(self.translated,self.manifest,self.original)
   schema=request.call_args_list[1].args[1]
   invalid={'approved':False,'issues':'Missing evidence','findings':[{'kind':'changed_fact',
-   'original_quote':'','translation_quote':''}]}
+   'original_quote_id':0,'translation_quote_id':0}]}
   with self.assertRaises(ValidationError):validate(invalid,schema)
   self.assertIn('3.5',blog.review_quote_options('The recipe uses 3.5 cups of water.')[1])
 
@@ -84,10 +86,28 @@ class TranslationReviewTests(unittest.TestCase):
    'original_quote':'This never appeared','translation_quote':''}]}
   quote=blog.review_quote_options(' '.join(self.original[k] for k in ['title','excerpt','image_alt']))[1]
   grounded={'approved':False,'issues':'A material fact was omitted','findings':[{'kind':'omission',
-   'original_quote':quote,'translation_quote':''}]}
+   'original_quote_id':1,'translation_quote_id':0}]}
   with patch.object(blog,'request',side_effect=[bad,grounded]+[APPROVAL]*5),patch('sys.stdout',new_callable=io.StringIO):
    result=blog.review_article(self.translated,self.manifest,self.original)
   self.assertFalse(result['approved']);self.assertEqual(result['failed_scopes'],['metadata'])
+  self.assertIn(quote,result['issues'])
+
+ def test_invalid_reference_id_cannot_escape_grounding_validation(self):
+  bad={'approved':False,'issues':'Invented','findings':[{'kind':'omission',
+   'original_quote':'Absent quote','translation_quote':''}]}
+  invalid={'approved':False,'issues':'Out of bounds','findings':[{'kind':'omission',
+   'original_quote_id':99999,'translation_quote_id':0}]}
+  with patch.object(blog,'request',side_effect=[bad,invalid]+[APPROVAL]*6),patch('sys.stdout',new_callable=io.StringIO):
+   self.assertTrue(blog.review_article(self.translated,self.manifest,self.original)['approved'])
+
+ def test_equivalent_referenced_quotes_still_cannot_establish_a_changed_fact(self):
+  bad={'approved':False,'issues':'Invented','findings':[{'kind':'omission',
+   'original_quote':'Absent quote','translation_quote':''}]}
+  identical={'approved':False,'issues':'Same text','findings':[{'kind':'changed_fact',
+   'original_quote_id':1,'translation_quote_id':1}]}
+  with patch.object(blog,'request',side_effect=[bad,identical]+[APPROVAL]*6),patch('sys.stdout',new_callable=io.StringIO) as output:
+   self.assertTrue(blog.review_article(self.translated,self.manifest,self.original)['approved'])
+  self.assertIn('unsupported_difference',output.getvalue())
 
  def test_long_quote_options_cover_text_without_inventing_words(self):
   text='A factual sentence. '+(' '.join('Grounded passage '+str(i) for i in range(40)))+'終わり。'
