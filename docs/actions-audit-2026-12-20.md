@@ -26,6 +26,10 @@ retrieval were retried successfully.
   including errors wrapped by the model library. Authentication, TLS and model
   configuration errors still fail immediately.
 
+- Trusted text-runtime exceptions retain their static reason (for example,
+  context budget or model verification) instead of reporting only the class
+  name. Arbitrary exceptions still expose only their class at the CLI boundary.
+
 ## Historical failures and existing protections
 
 Older runs also failed English-length constraints on translations, native JSON
@@ -40,7 +44,7 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 114 tests passed, including new regression cases for
+Python automation suite: 116 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend

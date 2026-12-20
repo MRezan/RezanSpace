@@ -196,9 +196,13 @@ def validate_article(article,language,manifest,detect_language=True):
 
 def request(messages,schema=SCHEMA,budget=6000):
  sys.path.insert(0,str(ROOT/'vendor'))
- from qwen_cpu import request_story,inference_schema
+ from qwen_cpu import request_story,inference_schema,StoryGenerationError
  decoder_schema=inference_schema(schema)
- result=request_story('chat/completions',{'model':'Qwen/Qwen3-4B-Instruct-2507','messages':messages,'max_completion_tokens':budget,'temperature':0.55,'response_format':{'type':'json_schema','json_schema':{'schema':decoder_schema}}})
+ try:
+  result=request_story('chat/completions',{'model':'Qwen/Qwen3-4B-Instruct-2507','messages':messages,'max_completion_tokens':budget,'temperature':0.55,'response_format':{'type':'json_schema','json_schema':{'schema':decoder_schema}}})
+ except StoryGenerationError as error:
+  # This vendor exception contains only static public diagnostics.
+  raise BlogError('Text generation unavailable ('+str(error)+')') from None
  return json.loads(result['choices'][0]['message']['content'])
 
 def metadata_text(value,limit):
