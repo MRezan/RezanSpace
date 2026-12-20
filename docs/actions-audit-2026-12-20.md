@@ -13,7 +13,11 @@ retrieval were retried successfully.
   invalid field, with instructions to use short verbatim evidence quotes.
   Previously the reviewer repeatedly invented the same quote or exceeded its
   length limit. Exhaustion identifies the scope, reason and field without
-  logging draft text; incomplete drafts remain checkpointed.
+  logging draft text; incomplete drafts remain checkpointed. A real preview
+  showed prompt-only repair still repeated invented quotes, so subsequent
+  retries now constrain quote generation to bounded verbatim passages from
+  each supplied packet using JSON-schema enum choices. Grounded semantic
+  rejections still block publishing.
 - Source HTTP requests retry connection/timeouts and 429/500/502/503/504 three
   times. TLS failures fail immediately, each redirect still checks the host
   allowlist, and responses close even when streaming or validation fails.
@@ -44,7 +48,7 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 116 tests passed, including new regression cases for
+Python automation suite: 118 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend

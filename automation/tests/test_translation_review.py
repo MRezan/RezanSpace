@@ -52,6 +52,26 @@ class TranslationReviewTests(unittest.TestCase):
   self.assertIn('findings/0/original_quote',retry[3]['content'])
   self.assertIn('240 characters',retry[3]['content'])
 
+ def test_retry_grammar_only_allows_bounded_source_quotes(self):
+  bad={'approved':False,'issues':'Invented','findings':[{'kind':'omission',
+   'original_quote':'This never appeared','translation_quote':''}]}
+  with patch.object(blog,'request',side_effect=[bad]+[APPROVAL]*6) as request,patch('sys.stdout',new_callable=io.StringIO):
+   self.assertTrue(blog.review_article(self.translated,self.manifest,self.original)['approved'])
+  schema=request.call_args_list[1].args[1]
+  properties=schema['properties']['findings']['items']['properties']
+  for key,packet in [('original_quote',self.original),('translation_quote',self.translated)]:
+   text=' '.join(packet[k] for k in ['title','excerpt','image_alt'])
+   choices=properties[key]['enum']
+   self.assertIn('',choices)
+   self.assertTrue(all(len(q)<=240 and q in text for q in choices))
+   self.assertNotIn('This never appeared',choices)
+
+ def test_long_quote_options_cover_text_without_inventing_words(self):
+  text='A factual sentence. '+(' '.join('Grounded passage '+str(i) for i in range(40)))+'終わり。'
+  choices=blog.review_quote_options(text)
+  self.assertTrue(all(len(q)<=200 and q in text for q in choices))
+  self.assertEqual(''.join(''.join(choices).split()),''.join(text.split()))
+
  def test_identical_quoted_values_are_not_a_changed_fact(self):
   bad={'approved':False,'issues':'Same title is different','findings':[{'kind':'changed_fact',
    'original_quote':self.original['title'],'translation_quote':self.translated['title']}]}
