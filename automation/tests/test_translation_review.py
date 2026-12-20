@@ -66,6 +66,16 @@ class TranslationReviewTests(unittest.TestCase):
    self.assertTrue(all(len(q)<=240 and q in text for q in choices))
    self.assertNotIn('This never appeared',choices)
 
+ def test_constrained_retry_still_rejects_a_grounded_omission(self):
+  bad={'approved':False,'issues':'Invented','findings':[{'kind':'omission',
+   'original_quote':'This never appeared','translation_quote':''}]}
+  quote=blog.review_quote_options(' '.join(self.original[k] for k in ['title','excerpt','image_alt']))[1]
+  grounded={'approved':False,'issues':'A material fact was omitted','findings':[{'kind':'omission',
+   'original_quote':quote,'translation_quote':''}]}
+  with patch.object(blog,'request',side_effect=[bad,grounded]+[APPROVAL]*5),patch('sys.stdout',new_callable=io.StringIO):
+   result=blog.review_article(self.translated,self.manifest,self.original)
+  self.assertFalse(result['approved']);self.assertEqual(result['failed_scopes'],['metadata'])
+
  def test_long_quote_options_cover_text_without_inventing_words(self):
   text='A factual sentence. '+(' '.join('Grounded passage '+str(i) for i in range(40)))+'終わり。'
   choices=blog.review_quote_options(text)

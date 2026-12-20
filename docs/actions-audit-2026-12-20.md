@@ -48,11 +48,11 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 118 tests passed, including new regression cases for
+Python automation suite: 119 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend
 suites passed locally. PHP publishing recovery and 36 Firebase checks passed.
-A real model generation preview is running against run 50563199159 to
+Recovery preview 50585430368 is running against run 50563199159 to
 verify the changed reviewer prompt against the failed checkpoints; unit tests
 cannot guarantee future model output or external service availability.
