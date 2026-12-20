@@ -15,6 +15,7 @@ class ScopedHeadingRepairTests(unittest.TestCase):
   original=article();outline=copy.deepcopy(original)
   outline['sections']=[{'heading':s['heading']} for s in original['sections']]
   outline['sections'][1]['heading']='WRONG REJECTED HEADING'
+  outline['title']='WRONG TRANSLATED TITLE'
   manifest={'key':'heading-regression','category':'Science','sources':[{'id':1,'text':'Source evidence'}]}
   def respond(messages,schema,budget):
    if budget==1800:return copy.deepcopy(outline)
@@ -28,8 +29,18 @@ class ScopedHeadingRepairTests(unittest.TestCase):
   for index in [0,2,3,4]:self.assertEqual(result['sections'][index]['heading'],outline['sections'][index]['heading'])
   repair_body=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==2000][-1]
   self.assertNotIn('PRIVATE WRONG TRANSLATION QUOTES',repair_body)
+  self.assertNotIn('WRONG TRANSLATED TITLE',repair_body)
   self.assertNotIn('WRONG REJECTED HEADING',repair_body)
-  self.assertIn('Corrected translated heading',repair_body)
+  self.assertIn(original['sections'][1]['heading'],repair_body)
+  self.assertNotIn('Corrected translated heading',repair_body)
   heading_prompt=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==300][0]
   self.assertIn(original['sections'][1]['heading'],heading_prompt)
   self.assertNotIn('WRONG REJECTED HEADING',heading_prompt)
+
+class CulinaryTerminologyTests(unittest.TestCase):
+ def test_food_false_friends_are_explicit_and_do_not_apply_to_other_topics(self):
+  for language in ['ja','vi']:
+   terms=blog.translation_terminology('Food & Recipes',language)
+   self.assertNotEqual(terms['turkey (poultry)'],terms['chicken (poultry)'])
+   self.assertNotEqual(terms['refrigeration'],terms['freezing'])
+   self.assertEqual(blog.translation_terminology('Travel',language),{})

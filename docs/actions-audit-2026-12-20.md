@@ -43,6 +43,10 @@ retrieval were retried successfully.
   Translation repair packets exclude rejected translated quotes, which the
   small model was copying into its replacement. Approved sections remain intact.
   Safe scope/progress counters make long CPU reviews diagnosable.
+- Translation body context now uses only reviewed English titles/headings.
+  Rejected translated metadata is excluded from regeneration feedback. A
+  culinary glossary for Japanese/Vietnamese distinguishes turkey/chicken and
+  refrigeration/freezing; it does not apply to travel or other categories.
 
 ## Historical failures and existing protections
 
@@ -63,7 +67,7 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 123 tests passed, including new regression cases for
+Python automation suite: 124 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend
