@@ -335,7 +335,7 @@ def generate_section_body(instructions,evidence,language,index,schema):
 def review_quote_options(text):
  """Grammar choices contain only bounded, verbatim spans of the supplied text."""
  options=['']
- for sentence in re.split(r'(?<=[.!?。！？])\s*|\n+',text):
+ for sentence in re.split(r'(?<=[.!?])\s+|(?<=[。！？])|\n+',text):
   sentence=sentence.strip()
   while sentence:
    end=min(200,len(sentence))
@@ -404,13 +404,22 @@ def review_translation(article,english):
     location='/'.join(str(part) for part in error.absolute_path) if isinstance(error,ValidationError) else reason
     import copy
     request_schema=copy.deepcopy(schema)
-    quote_fields=request_schema['properties']['findings']['items']['properties']
-    quote_fields['original_quote']['enum']=review_quote_options(prose(original))
-    quote_fields['translation_quote']['enum']=review_quote_options(prose(translated))
+    variants=[]
+    for kind in ['addition','omission','changed_fact']:
+     variant=copy.deepcopy(schema['properties']['findings']['items'])
+     fields=variant['properties'];fields['kind']={'const':kind}
+     for field,packet,absent in [('original_quote',original,kind=='addition'),('translation_quote',translated,kind=='omission')]:
+      choices=[''] if absent else [q for q in review_quote_options(prose(packet)) if q]
+      fields[field]={'type':'string','enum':choices}
+     variants.append(variant)
+    # Enforce evidence presence in the decoder, not just in Python afterward.
+    # A changed fact requires TWO nonempty quotes; absent evidence is allowed
+    # only on the appropriate side of an addition or omission.
+    request_schema['properties']['findings']['items']={'oneOf':variants}
     # Keep the rejected response in context so repair targets the actual mistake.
     # Repeating only a generic instruction made all three attempts reproduce it.
     messages=messages[:2]+[{'role':'assistant','content':json.dumps(review,ensure_ascii=False)},
-     {'role':'user','content':'The preceding verdict is invalid at '+location+' ('+reason+'). '
+     {'role':'user','content':'The preceding verdict is invalid at '+location+' ('+reason+'). A changed_fact requires two nonempty, non-equivalent evidence quotes; blank or identical quotes cannot establish a change. '
       'Recheck ONLY the supplied original and translation. Copy a short contiguous substring verbatim from the relevant packet; '
       'do not translate, paraphrase or invent evidence quotes. Each quote must be at most 240 characters; '
       'choose quotes only from the allowed enum values in the JSON schema. Select the passage that demonstrates the issue. An omission needs only original_quote; '

@@ -58,13 +58,26 @@ class TranslationReviewTests(unittest.TestCase):
   with patch.object(blog,'request',side_effect=[bad]+[APPROVAL]*6) as request,patch('sys.stdout',new_callable=io.StringIO):
    self.assertTrue(blog.review_article(self.translated,self.manifest,self.original)['approved'])
   schema=request.call_args_list[1].args[1]
-  properties=schema['properties']['findings']['items']['properties']
+  variants=schema['properties']['findings']['items']['oneOf']
+  properties=next(v['properties'] for v in variants if v['properties']['kind']['const']=='changed_fact')
   for key,packet in [('original_quote',self.original),('translation_quote',self.translated)]:
    text=' '.join(packet[k] for k in ['title','excerpt','image_alt'])
    choices=properties[key]['enum']
-   self.assertIn('',choices)
+   self.assertNotIn('',choices)
    self.assertTrue(all(len(q)<=240 and q in text for q in choices))
    self.assertNotIn('This never appeared',choices)
+
+ def test_retry_schema_requires_quotes_for_each_finding_kind(self):
+  from jsonschema import validate,ValidationError
+  bad={'approved':False,'issues':'Missing evidence','findings':[{'kind':'changed_fact',
+   'original_quote':'Invented text','translation_quote':''}]}
+  with patch.object(blog,'request',side_effect=[bad]+[APPROVAL]*6) as request,patch('sys.stdout',new_callable=io.StringIO):
+   blog.review_article(self.translated,self.manifest,self.original)
+  schema=request.call_args_list[1].args[1]
+  invalid={'approved':False,'issues':'Missing evidence','findings':[{'kind':'changed_fact',
+   'original_quote':'','translation_quote':''}]}
+  with self.assertRaises(ValidationError):validate(invalid,schema)
+  self.assertIn('3.5',blog.review_quote_options('The recipe uses 3.5 cups of water.')[1])
 
  def test_constrained_retry_still_rejects_a_grounded_omission(self):
   bad={'approved':False,'issues':'Invented','findings':[{'kind':'omission',

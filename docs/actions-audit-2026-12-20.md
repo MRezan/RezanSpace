@@ -16,7 +16,9 @@ retrieval were retried successfully.
   logging draft text; incomplete drafts remain checkpointed. A real preview
   showed prompt-only repair still repeated invented quotes, so subsequent
   retries now constrain quote generation to bounded verbatim passages from
-  each supplied packet using JSON-schema enum choices. Grounded semantic
+  each supplied packet using JSON-schema enum choices. Finding-specific
+  schema branches also require nonempty evidence on both sides of a changed
+  fact, or the appropriate side of an addition/omission. Grounded semantic
   rejections still block publishing.
 - Source HTTP requests retry connection/timeouts and 429/500/502/503/504 three
   times. TLS failures fail immediately, each redirect still checks the host
@@ -48,7 +50,7 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 119 tests passed, including new regression cases for
+Python automation suite: 120 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend
