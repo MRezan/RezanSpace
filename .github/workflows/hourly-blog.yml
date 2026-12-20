@@ -73,7 +73,7 @@ jobs:
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v5
         with: {node-version: '22'}
-      - run: pip install -r automation/requirements.txt
+      - run: python -m pip install --retries 8 --timeout 60 -r automation/requirements.txt
       - run: python -m unittest discover -s automation/tests -v
       - name: Verify FTPS before spending generation time
         if: ${{ github.event_name == 'schedule' || !inputs.dry_run }}
@@ -89,7 +89,7 @@ jobs:
           REZAN_AUTOMATION_KEY: ${{ secrets.REZAN_AUTOMATION_KEY }}
         run: |
           npm ci --prefix automation
-          npx --prefix automation playwright install --with-deps chromium
+          bash automation/install-browser.sh
           node automation/delivery.mjs preflight
       - name: Initialize a preview snapshot
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -183,8 +183,8 @@ jobs:
       - name: Generate and evidence-review the English original
         env: {TOPIC: '${{ matrix.topic }}'}
         run: |
-          pip install -r automation/requirements.txt
-          if [ ! -f "work/blog/topics/$TOPIC/en.json" ]; then pip install -r automation/requirements-text.txt; fi
+          python -m pip install --retries 8 --timeout 60 -r automation/requirements.txt
+          if [ ! -f "work/blog/topics/$TOPIC/en.json" ]; then python -m pip install --retries 8 --timeout 60 -r automation/requirements-text.txt; fi
           python -u automation/blog.py english --work "work/blog/topics/$TOPIC"
           mkdir -p "artifact/topics/$TOPIC"
           cp "work/blog/topics/$TOPIC/manifest.json" "work/blog/topics/$TOPIC/en.json" "artifact/topics/$TOPIC/"
@@ -254,9 +254,9 @@ jobs:
         env: {TOPIC: '${{ matrix.topic }}'}
         run: |
           if [ ! -f "work/blog/topics/$TOPIC/cover.webp" ]; then
-            pip install -r automation/requirements.txt
-            pip install --no-cache-dir 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
-            pip install --no-cache-dir -r automation/requirements-image.txt
+            python -m pip install --retries 8 --timeout 60 -r automation/requirements.txt
+            python -m pip install --retries 8 --timeout 60 --no-cache-dir 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
+            python -m pip install --retries 8 --timeout 60 --no-cache-dir -r automation/requirements-image.txt
             python -u automation/blog.py image --work "work/blog/topics/$TOPIC"
           fi
           mkdir -p "artifact/topics/$TOPIC"
@@ -309,9 +309,9 @@ jobs:
           TOPIC: ${{ matrix.topic }}
           LANGUAGE: ${{ matrix.language }}
         run: |
-          pip install -r automation/requirements.txt
+          python -m pip install --retries 8 --timeout 60 -r automation/requirements.txt
           if [ ! -f "work/blog/topics/$TOPIC/$LANGUAGE.json" ]; then
-            pip install -r automation/requirements-text.txt
+            python -m pip install --retries 8 --timeout 60 -r automation/requirements-text.txt
             python -u automation/blog.py translate --language "$LANGUAGE" --work "work/blog/topics/$TOPIC"
           fi
           mkdir -p "artifact/topics/$TOPIC"
@@ -366,7 +366,7 @@ jobs:
           path: work/blog
       - name: Require complete coverage before publishing any category
         run: |
-          pip install -r automation/requirements.txt
+          python -m pip install --retries 8 --timeout 60 -r automation/requirements.txt
           python automation/batch.py assemble
       - name: Save a validated preview
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -380,7 +380,7 @@ jobs:
         env: {REZAN_AUTOMATION_KEY: '${{ secrets.REZAN_AUTOMATION_KEY }}'}
         run: |
           npm ci --prefix automation
-          npx --prefix automation playwright install --with-deps chromium
+          bash automation/install-browser.sh
           node automation/delivery.mjs publish-batch
       - name: Build the latest approved website without discarding generated content
         if: ${{ github.event_name == 'schedule' || !inputs.dry_run }}

@@ -47,10 +47,12 @@ class ScopedOriginalRepairTests(unittest.TestCase):
   original=article();outline=copy.deepcopy(original);outline['sections']=[{'heading':s['heading']} for s in original['sections']]
   manifest={'key':'original-repair','category':'Science','sources':[{'id':1,'text':'Current evidence'}]}
   def response(messages,schema,budget):
+   if budget==300:return {'heading':'Corrected source heading'}
    return copy.deepcopy(outline) if budget==1800 else {'paragraphs':original['sections'][0]['paragraphs']}
   reviews=[{'approved':False,'issues':'section 3 changed a fact','failed_scopes':['section 3'],'scope_findings':{'section 3':'Recheck the source fact.'}}, {'approved':True,'issues':''}]
   with patch.object(blog,'request',side_effect=response) as request,patch.object(blog,'review_article',side_effect=reviews),patch('langid.classify',return_value=('en',1)),patch('sys.stdout',new_callable=io.StringIO):
    result=blog.generate(manifest,'en')
+  self.assertEqual(result['sections'][2]['heading'],'Corrected source heading')
   self.assertEqual(sum(c.args[2]==1800 for c in request.call_args_list),1)
   self.assertEqual(sum(c.args[2]==2000 for c in request.call_args_list),6)
   body=[c.args[0][-1]['content'] for c in request.call_args_list if c.args[2]==2000]
