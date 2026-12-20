@@ -44,3 +44,16 @@ class CulinaryTerminologyTests(unittest.TestCase):
    self.assertNotEqual(terms['turkey (poultry)'],terms['chicken (poultry)'])
    self.assertNotEqual(terms['refrigeration'],terms['freezing'])
    self.assertEqual(blog.translation_terminology('Travel',language),{})
+
+class SentenceRepairTests(unittest.TestCase):
+ def test_repair_translates_every_original_sentence_in_order(self):
+  original=['Use turkey with Brie cheese. Refrigerate the cooked meat promptly.','Keep chicken and turkey distinct.']
+  evidence={'original_section':{'heading':'Storage and ingredients','paragraphs':original},'sentence_aligned_repair':True}
+  supplied=[]
+  def translate(instructions,packet,language,index,schema):
+   piece=packet['original_section']['paragraphs'][0];supplied.append(piece)
+   return ['Traduzione completa: '+piece]
+  with patch.object(blog,'generate_section_body',side_effect=translate),patch.object(blog,'validate_prose_language'):
+   result=blog.generate_section('Translate faithfully',evidence,'it',0)
+  self.assertEqual(supplied,['Use turkey with Brie cheese.','Refrigerate the cooked meat promptly.','Keep chicken and turkey distinct.'])
+  for sentence in supplied:self.assertIn(sentence,' '.join(result))

@@ -47,6 +47,9 @@ retrieval were retried successfully.
   Rejected translated metadata is excluded from regeneration feedback. A
   culinary glossary for Japanese/Vietnamese distinguishes turkey/chicken and
   refrigeration/freezing; it does not apply to travel or other categories.
+  The reviewer receives the same equivalences to prevent false species
+  rejections. Rejected food sections translate each original sentence in
+  order and reassemble paragraphs, reducing dropped ingredients/instructions.
 
 ## Historical failures and existing protections
 
@@ -67,7 +70,7 @@ visible failures rather than being reported as successful publication.
 
 ## Validation
 
-Python automation suite: 124 tests passed, including new regression cases for
+Python automation suite: 126 tests passed, including new regression cases for
 review-response repair, bounded source retries, TLS/redirect protection and
 browser install recovery/exhaustion. Node transport, live verification and SEO
 export gate suites: 12 passed. Additional category, article presentation, sitemap and multilingual build/backend

@@ -115,6 +115,15 @@ class TranslationReviewTests(unittest.TestCase):
   self.assertTrue(all(len(q)<=200 and q in text for q in choices))
   self.assertEqual(''.join(''.join(choices).split()),''.join(text.split()))
 
+ def test_food_review_receives_trusted_ingredient_equivalences(self):
+  manifest={**self.manifest,'category':'Food & Recipes'}
+  with patch.object(blog,'request',return_value=APPROVAL) as request:
+   self.assertTrue(blog.review_article(self.translated,manifest,self.original)['approved'])
+  packet=json.loads(request.call_args_list[0].args[0][1]['content'])
+  self.assertEqual(packet['terminology']['vi']['turkey (poultry)'],'thịt gà tây')
+  self.assertEqual(packet['terminology']['ja']['turkey (poultry)'],'七面鳥の肉')
+  self.assertEqual(packet['terminology']['it']['chicken (poultry)'],'pollo')
+
  def test_identical_quoted_values_are_not_a_changed_fact(self):
   bad={'approved':False,'issues':'Same title is different','findings':[{'kind':'changed_fact',
    'original_quote':self.original['title'],'translation_quote':self.translated['title']}]}
