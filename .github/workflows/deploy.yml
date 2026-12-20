@@ -71,7 +71,7 @@ jobs:
       - name: Install the publishing client
         run: |
           npm ci --prefix automation
-          npx --prefix automation playwright install --with-deps chromium
+          bash automation/install-browser.sh
       - name: Check the migrated backend and export real published posts
         env:
           REZAN_AUTOMATION_KEY: ${{ secrets.REZAN_AUTOMATION_KEY }}

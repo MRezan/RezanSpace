@@ -41,6 +41,17 @@ class TranslationReviewTests(unittest.TestCase):
   self.assertIn('original_quote_not_found',output.getvalue())
   self.assertNotIn('Invented allegation',output.getvalue())
 
+ def test_retry_receives_rejected_verdict_and_exact_validation_location(self):
+  bad={'approved':False,'issues':'Too long','findings':[{'kind':'omission',
+   'original_quote':'x'*241,'translation_quote':''}]}
+  with patch.object(blog,'request',side_effect=[bad]+[APPROVAL]*6) as request,patch('sys.stdout',new_callable=io.StringIO):
+   self.assertTrue(blog.review_article(self.translated,self.manifest,self.original)['approved'])
+  retry=request.call_args_list[1].args[0]
+  self.assertEqual(retry[2]['role'],'assistant')
+  self.assertEqual(json.loads(retry[2]['content']),bad)
+  self.assertIn('findings/0/original_quote',retry[3]['content'])
+  self.assertIn('240 characters',retry[3]['content'])
+
  def test_identical_quoted_values_are_not_a_changed_fact(self):
   bad={'approved':False,'issues':'Same title is different','findings':[{'kind':'changed_fact',
    'original_quote':self.original['title'],'translation_quote':self.translated['title']}]}

@@ -1,0 +1,43 @@
+# Actions failure audit — 20 December 2026
+
+The repository had 205 runs at the start of this review. Hourly publishing had
+131 failures and 10 cancellations. Automation checks passed all 43 runs. The
+other failures were two deployments and two single-topic publishing runs.
+Cancelled and skipped runs are distinct from failed runs.
+
+## Changes
+
+- Translation review retries now receive the rejected response and the exact
+  invalid field, with instructions to use short verbatim evidence quotes.
+  Previously the reviewer repeatedly invented the same quote or exceeded its
+  length limit. Exhaustion identifies the scope, reason and field without
+  logging draft text; incomplete drafts remain checkpointed.
+- Source HTTP requests retry connection/timeouts and 429/500/502/503/504 three
+  times. TLS failures fail immediately, each redirect still checks the host
+  allowlist, and responses close even when streaming or validation fails.
+- All workflow pip installs now have explicit download retry and timeout limits
+  to address wheel download HTTP 504 failures.
+- Browser dependency installation retries three times for runner DNS/package
+  mirror outages, preserving a nonzero exit status when retries are exhausted.
+
+## Historical failures and existing protections
+
+Older runs also failed English-length constraints on translations, native JSON
+inference, language/factual review, exhausted source feeds and stale live pages.
+The current baseline already includes translation-specific schemas, lossless
+paragraph rebalancing, per-section checkpoints, scoped factual repair, source
+publisher fallback, and live page verification retries. Regression coverage for
+these is retained. No evidence or language-quality gate has been disabled.
+A publisher with no fresh approved evidence still cannot safely generate a new
+article. Persistent external outages and rejected model output must remain
+visible failures rather than being reported as successful publication.
+
+## Validation
+
+Python automation suite: 111 tests passed, including new regression cases for
+review-response repair, bounded source retries, TLS/redirect protection and
+browser install recovery/exhaustion. Node transport, live verification and SEO
+export gate suites: 12 passed. Additional category, article presentation and
+sitemap suites passed locally. A real model generation preview is needed to
+verify the changed reviewer prompt against the failed checkpoints; unit tests
+cannot guarantee future model output or external service availability.

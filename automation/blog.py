@@ -66,21 +66,40 @@ def allowed_url(url, hosts):
  parsed=urlsplit(url)
  return parsed.scheme=='https' and parsed.hostname in hosts and not parsed.username and parsed.port in (None,443)
 
+def source_response(url):
+ """Retry transport outages without relaxing TLS or redirect host validation."""
+ import requests
+ import time
+ for attempt in range(3):
+  try:
+   response=requests.get(url,timeout=(10,35),allow_redirects=False,
+    headers={'User-Agent':'REZAN-Editorial/1.0'},stream=True)
+  except requests.exceptions.SSLError:
+   raise
+  except (requests.exceptions.ConnectionError,requests.exceptions.Timeout):
+   if attempt==2:raise
+   time.sleep(2*(attempt+1));continue
+  if response.status_code not in (429,500,502,503,504) or attempt==2:return response
+  response.close()
+  time.sleep(2*(attempt+1))
+
 def fetch_source(url,hosts):
  import requests
  # Validate every redirect before following it; feeds never grant permission to contact another host.
  for _ in range(5):
   if not allowed_url(url,hosts):raise BlogError('Source redirected outside its allowed HTTPS hosts')
-  response=requests.get(url,timeout=(10,35),allow_redirects=False,headers={'User-Agent':'REZAN-Editorial/1.0'},stream=True)
+  response=source_response(url)
   if response.is_redirect:
    from urllib.parse import urljoin
    url=urljoin(url,response.headers['Location']);response.close();continue
-  response.raise_for_status();chunks=[];size=0
-  for chunk in response.iter_content(65536):
-   size+=len(chunk)
-   if size>2_000_000:response.close();raise BlogError('Source exceeded download size limit')
-   chunks.append(chunk)
-  encoding=response.encoding or 'utf-8';response.close();return b''.join(chunks).decode(encoding,errors='replace')
+  try:
+   response.raise_for_status();chunks=[];size=0
+   for chunk in response.iter_content(65536):
+    size+=len(chunk)
+    if size>2_000_000:raise BlogError('Source exceeded download size limit')
+    chunks.append(chunk)
+   encoding=response.encoding or 'utf-8';return b''.join(chunks).decode(encoding,errors='replace')
+  finally:response.close()
  raise BlogError('Too many source redirects')
 
 def plan(snapshot,output,category=None):
@@ -362,8 +381,17 @@ def review_translation(article,english):
    except (ValidationError,ValueError) as error:
     reason=error.validator if isinstance(error,ValidationError) else str(error)
     print(json.dumps({'check':'translation_review_response_retry','scope':scope,'attempt':attempt+1,'reason':reason}),flush=True)
-    messages=messages[:2]+[{'role':'user','content':'Your verdict failed '+reason+'. Compare the supplied packet again. Copy exact existing quotes; approve when there is no material difference.'}]
-  else:raise ReviewResponseError('Translation review could not produce a grounded verdict; draft retained for recovery')
+    location='/'.join(str(part) for part in error.absolute_path) if isinstance(error,ValidationError) else reason
+    # Keep the rejected response in context so repair targets the actual mistake.
+    # Repeating only a generic instruction made all three attempts reproduce it.
+    messages=messages[:2]+[{'role':'assistant','content':json.dumps(review,ensure_ascii=False)},
+     {'role':'user','content':'The preceding verdict is invalid at '+location+' ('+reason+'). '
+      'Recheck ONLY the supplied original and translation. Copy a short contiguous substring verbatim from the relevant packet; '
+      'do not translate, paraphrase or invent evidence quotes. Each quote must be at most 240 characters; '
+      'use the smallest phrase that demonstrates the issue. An omission needs only original_quote; '
+      'an addition needs only translation_quote. Leave the absent side empty. '
+      'Return a corrected verdict; approve only when no material difference remains.'}]
+  else:raise ReviewResponseError('Translation review exhausted three grounded-verdict attempts (scope='+scope+', reason='+reason+', path='+location+'); draft retained for recovery')
   if not review['approved']:
    failed.append(scope)
    issues.append(scope+': '+review['issues']+' '+json.dumps(review['findings'],ensure_ascii=False))
